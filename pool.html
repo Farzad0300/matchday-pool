@@ -1,0 +1,599 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>کوپن پیش‌بینی — Matchday Pool</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800;900&family=IBM+Plex+Mono:wght@500;600&display=swap');
+
+:root{
+  --pitch-deep:#132A22;
+  --pitch-mid:#22493A;
+  --chalk:#F4F1E6;
+  --amber:#E3A857;
+  --card-red:#C1443C;
+  --ink:#0D1A15;
+  --line: rgba(244,241,230,0.14);
+}
+
+*{box-sizing:border-box; margin:0; padding:0;}
+
+body{
+  font-family:'Vazirmatn', sans-serif;
+  background:
+    repeating-linear-gradient(90deg, var(--pitch-mid) 0 60px, var(--pitch-deep) 60px 120px);
+  color:var(--chalk);
+  min-height:100vh;
+  padding:24px 14px 80px;
+}
+
+.hidden{display:none !important;}
+.wrap{max-width:720px; margin:0 auto;}
+
+.masthead{
+  text-align:center;
+  padding:18px 0 22px;
+  border-bottom:3px double var(--line);
+  margin-bottom:22px;
+  position:relative;
+}
+.masthead h1{
+  font-weight:900;
+  font-size:clamp(28px,7vw,42px);
+  letter-spacing:.5px;
+  color:var(--chalk);
+}
+.masthead h1 span{color:var(--amber);}
+.masthead p{
+  font-family:'IBM Plex Mono', monospace;
+  font-size:12px;
+  color:var(--amber);
+  margin-top:6px;
+  letter-spacing:1px;
+}
+.userbar{
+  display:flex; justify-content:center; align-items:center; gap:10px;
+  margin-top:12px; font-size:13px;
+}
+.userbar .who{color:var(--chalk); font-weight:700;}
+.userbar .logout{
+  color:var(--card-red); cursor:pointer; font-weight:700;
+  border:1px solid var(--card-red); padding:4px 10px; border-radius:6px;
+}
+
+.auth-wrap{
+  max-width:380px; margin:8vh auto; background:var(--chalk); color:var(--ink);
+  border-radius:14px; padding:28px 24px; box-shadow:0 12px 30px rgba(0,0,0,0.35);
+}
+.auth-wrap h2{font-weight:900; font-size:22px; text-align:center; margin-bottom:4px;}
+.auth-wrap .sub{text-align:center; font-size:12px; color:#5b6a63; margin-bottom:18px; font-family:'IBM Plex Mono',monospace;}
+.auth-tabs{display:flex; gap:6px; margin-bottom:18px; background:rgba(13,26,21,0.08); padding:5px; border-radius:9px;}
+.auth-tab{flex:1; text-align:center; padding:9px; border-radius:6px; font-weight:700; font-size:13px; cursor:pointer; opacity:.6;}
+.auth-tab.active{background:var(--ink); color:var(--chalk); opacity:1;}
+.auth-form{display:none; flex-direction:column; gap:10px;}
+.auth-form.active{display:flex;}
+.auth-form input{
+  padding:11px 12px; border-radius:8px; border:1.5px solid rgba(13,26,21,0.15);
+  font-family:inherit; font-size:14px;
+}
+.auth-form input:focus{outline:none; border-color:var(--amber);}
+.auth-error{font-size:12.5px; color:var(--card-red); min-height:16px; text-align:center;}
+.auth-submit{
+  background:var(--pitch-mid); color:var(--chalk); border:none; padding:12px;
+  border-radius:8px; font-weight:800; cursor:pointer; font-family:inherit; font-size:14px; margin-top:4px;
+}
+.auth-submit:hover{filter:brightness(1.15);}
+
+.tabs{
+  display:flex; gap:8px; margin-bottom:20px;
+  background:rgba(0,0,0,0.2);
+  padding:6px; border-radius:10px;
+}
+.tab{
+  flex:1; text-align:center; padding:10px 6px;
+  font-weight:700; font-size:14px; cursor:pointer;
+  border-radius:7px; color:var(--chalk); opacity:.65;
+  transition:.15s;
+  user-select:none;
+}
+.tab.active{background:var(--amber); color:var(--ink); opacity:1;}
+
+.panel{display:none;}
+.panel.active{display:block;}
+
+.ticket{
+  background:var(--chalk);
+  color:var(--ink);
+  border-radius:12px;
+  margin-bottom:18px;
+  overflow:hidden;
+  box-shadow:0 8px 20px rgba(0,0,0,0.25);
+}
+.ticket-stub{
+  background:var(--ink);
+  color:var(--chalk);
+  padding:10px 16px;
+  display:flex; justify-content:space-between; align-items:center;
+}
+.ticket-stub .code{
+  font-family:'IBM Plex Mono', monospace;
+  font-size:12px; color:var(--amber); letter-spacing:1px;
+}
+.ticket-stub .teams{font-weight:800; font-size:16px;}
+.perforation{
+  height:0; border-top:2px dashed rgba(13,26,21,0.25);
+  position:relative;
+}
+.perforation::before, .perforation::after{
+  content:""; position:absolute; top:-7px; width:14px; height:14px;
+  background:var(--pitch-deep); border-radius:50%;
+}
+.perforation::before{right:-7px;}
+.perforation::after{left:-7px;}
+
+.market{padding:14px 16px 4px;}
+.market-name{
+  font-size:12px; font-weight:700; color:#5b6a63;
+  margin-bottom:8px; letter-spacing:.3px;
+}
+.opts{display:flex; gap:8px; margin-bottom:14px; flex-wrap:wrap;}
+.opt{
+  flex:1; min-width:80px; text-align:center;
+  padding:10px 6px; border-radius:8px;
+  border:2px solid rgba(13,26,21,0.15);
+  font-weight:700; font-size:13px; cursor:pointer;
+  transition:.12s;
+}
+.opt:hover{border-color:var(--amber);}
+.opt.picked{background:var(--pitch-mid); color:var(--chalk); border-color:var(--pitch-mid);}
+.opt.correct{background:#3E8E5B; color:#fff; border-color:#3E8E5B;}
+.opt.wrong{background:var(--card-red); color:#fff; border-color:var(--card-red); opacity:.55;}
+
+.result-tag{
+  padding:8px 16px 14px; font-size:12px; font-family:'IBM Plex Mono',monospace;
+  color:#5b6a63;
+}
+
+.admin-form{
+  display:flex; gap:8px; margin-bottom:16px; flex-wrap:wrap;
+}
+.admin-form input{
+  flex:1; min-width:100px; padding:10px; border-radius:8px; border:none;
+  background:var(--chalk); color:var(--ink); font-family:inherit;
+}
+.btn{
+  background:var(--amber); color:var(--ink); border:none; padding:10px 18px;
+  border-radius:8px; font-weight:800; cursor:pointer; font-family:inherit;
+}
+.btn:hover{filter:brightness(1.08);}
+
+.admin-match{
+  background:rgba(0,0,0,0.18); border-radius:10px; padding:12px 14px; margin-bottom:12px;
+}
+.admin-match .row1{display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;}
+.admin-match .row1 b{font-size:15px;}
+.admin-match .del{color:var(--card-red); cursor:pointer; font-size:12px; font-weight:700;}
+.admin-grid{display:grid; grid-template-columns:repeat(2,1fr); gap:8px; font-size:12px;}
+.admin-grid label{display:block; color:var(--amber); margin-bottom:4px;}
+.admin-grid select{
+  width:100%; padding:7px; border-radius:6px; border:none; font-family:inherit;
+}
+
+.board{background:rgba(0,0,0,0.18); border-radius:12px; overflow:hidden;}
+.board-row{
+  display:flex; align-items:center; gap:12px;
+  padding:12px 16px; border-bottom:1px solid var(--line);
+}
+.board-row:last-child{border-bottom:none;}
+.rank{
+  font-family:'IBM Plex Mono', monospace; font-weight:700; font-size:18px;
+  color:var(--amber); width:28px; text-align:center;
+}
+.rank.gold{color:#FFD469;}
+.pname{flex:1; font-weight:700;}
+.pscore{
+  font-family:'IBM Plex Mono', monospace; font-weight:600; font-size:18px;
+  background:var(--ink); color:var(--amber); padding:4px 12px; border-radius:6px;
+  min-width:44px; text-align:center;
+}
+.empty{
+  text-align:center; padding:30px 10px; color:var(--line); font-size:14px; opacity:.7;
+}
+.hint{
+  font-size:12px; color:var(--line); opacity:.8; margin-top:6px; line-height:1.9;
+}
+</style>
+</head>
+<body>
+
+<div class="auth-wrap" id="authScreen">
+  <h2>کوپن پیش‌بینی</h2>
+  <p class="sub">MATCHDAY POOL</p>
+  <div class="auth-tabs">
+    <div class="auth-tab active" data-form="login">ورود</div>
+    <div class="auth-tab" data-form="register">ثبت‌نام</div>
+  </div>
+
+  <div class="auth-form active" id="form-login">
+    <input type="email" id="login-email" placeholder="ایمیل" />
+    <input type="password" id="login-password" placeholder="رمز عبور" />
+    <button class="auth-submit" onclick="logIn()">ورود</button>
+  </div>
+
+  <div class="auth-form" id="form-register">
+    <input type="text" id="reg-fullname" placeholder="اسم و فامیل" />
+    <input type="email" id="reg-email" placeholder="ایمیل" />
+    <input type="tel" id="reg-phone" placeholder="شماره تلفن" />
+    <input type="password" id="reg-password" placeholder="رمز عبور (حداقل ۶ کاراکتر)" />
+    <button class="auth-submit" onclick="signUp()">ثبت‌نام</button>
+  </div>
+
+  <div class="auth-error" id="authError"></div>
+</div>
+
+<div class="wrap hidden" id="appScreen">
+
+  <div class="masthead">
+    <h1>کوپن <span>پیش‌بینی</span></h1>
+    <p>MATCHDAY POOL — بدون شرط‌بندی، فقط امتیاز</p>
+    <div class="userbar">
+      <span class="who" id="currentUserName"></span>
+      <span class="logout" onclick="logOut()">خروج</span>
+    </div>
+  </div>
+
+  <div class="tabs">
+    <div class="tab active" data-tab="play">پیش‌بینی</div>
+    <div class="tab" data-tab="board">جدول امتیازات</div>
+    <div class="tab" data-tab="admin">پنل مدیریت</div>
+  </div>
+
+  <div class="panel active" id="panel-play">
+    <div id="matchesList"></div>
+  </div>
+
+  <div class="panel" id="panel-board">
+    <div class="board" id="boardList"></div>
+  </div>
+
+  <div class="panel" id="panel-admin">
+    <div class="admin-form">
+      <input id="homeTeam" placeholder="تیم میزبان" />
+      <input id="awayTeam" placeholder="تیم میهمان" />
+      <button class="btn" onclick="addMatch()">افزودن بازی</button>
+    </div>
+    <div id="adminList"></div>
+    <p class="hint">
+      امتیازدهی: نتیجه بازی (۱X۲) = ۳ امتیاز، شرط مضاعف = ۱ امتیاز، مجموع گل = ۲ امتیاز، کارت قرمز = ۱ امتیاز.
+      همه‌چیز روی Supabase ذخیره می‌شه و بین همه کاربرا مشترکه.
+    </p>
+  </div>
+
+</div>
+
+<script>
+const SUPABASE_URL = 'https://koprivyxanszzmrzkruw.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_J-f5siYIrfRy9tG2mXwlow_Ix6JimBQ';
+const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+let currentUser = null;
+let matches = [];
+let predictions = [];
+let profileNames = {};
+
+document.querySelectorAll('.auth-tab').forEach(t=>{
+  t.addEventListener('click', ()=>{
+    document.querySelectorAll('.auth-tab').forEach(x=>x.classList.remove('active'));
+    document.querySelectorAll('.auth-form').forEach(x=>x.classList.remove('active'));
+    t.classList.add('active');
+    document.getElementById('form-'+t.dataset.form).classList.add('active');
+    document.getElementById('authError').textContent='';
+  });
+});
+
+function translateError(msg){
+  if(!msg) return 'خطایی پیش اومد، دوباره امتحان کن.';
+  if(msg.includes('already registered') || msg.includes('already exists')) return 'این ایمیل قبلاً ثبت‌نام کرده.';
+  if(msg.includes('Invalid login credentials')) return 'ایمیل یا رمز عبور اشتباهه.';
+  if(msg.includes('Password should be')) return 'رمز عبور باید حداقل ۶ کاراکتر باشه.';
+  if(msg.includes('Unable to validate email')) return 'فرمت ایمیل درست نیست.';
+  return msg;
+}
+
+async function signUp(){
+  const fullName = document.getElementById('reg-fullname').value.trim();
+  const phone = document.getElementById('reg-phone').value.trim();
+  const email = document.getElementById('reg-email').value.trim();
+  const password = document.getElementById('reg-password').value;
+  const errEl = document.getElementById('authError');
+  errEl.style.color = 'var(--card-red)';
+  errEl.textContent='';
+  if(!fullName || !email || !password){ errEl.textContent='همه فیلدها رو پر کن.'; return; }
+
+  const { data, error } = await sb.auth.signUp({ email, password });
+  if(error){ errEl.textContent = translateError(error.message); return; }
+
+  if(data.user){
+    await sb.from('profiles').insert({ id: data.user.id, full_name: fullName, phone });
+  }
+
+  if(data.session){
+    await onLogin(data.user);
+  } else {
+    errEl.style.color = '#3E8E5B';
+    errEl.textContent = 'ثبت‌نام موفق بود! اگه تایید ایمیل فعال باشه، ایمیلتو چک کن، وگرنه از تب «ورود» وارد شو.';
+  }
+}
+
+async function logIn(){
+  const email = document.getElementById('login-email').value.trim();
+  const password = document.getElementById('login-password').value;
+  const errEl = document.getElementById('authError');
+  errEl.style.color = 'var(--card-red)';
+  errEl.textContent='';
+  const { data, error } = await sb.auth.signInWithPassword({ email, password });
+  if(error){ errEl.textContent = translateError(error.message); return; }
+  await onLogin(data.user);
+}
+
+async function logOut(){
+  await sb.auth.signOut();
+  currentUser = null;
+  document.getElementById('appScreen').classList.add('hidden');
+  document.getElementById('authScreen').classList.remove('hidden');
+}
+
+async function onLogin(user){
+  currentUser = { id: user.id, email: user.email };
+  const { data: profile } = await sb.from('profiles').select('full_name, phone').eq('id', user.id).single();
+  currentUser.full_name = (profile && profile.full_name) || user.email;
+  document.getElementById('authScreen').classList.add('hidden');
+  document.getElementById('appScreen').classList.remove('hidden');
+  document.getElementById('currentUserName').textContent = currentUser.full_name;
+  await refreshAll();
+}
+
+async function checkSession(){
+  const { data: { session } } = await sb.auth.getSession();
+  if(session){ await onLogin(session.user); }
+}
+checkSession();
+
+document.querySelectorAll('.tab').forEach(t=>{
+  t.addEventListener('click', async ()=>{
+    document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));
+    document.querySelectorAll('.panel').forEach(x=>x.classList.remove('active'));
+    t.classList.add('active');
+    document.getElementById('panel-'+t.dataset.tab).classList.add('active');
+    await refreshAll();
+  });
+});
+
+async function refreshAll(){
+  await Promise.all([loadMatches(), loadPredictions(), loadProfiles()]);
+  renderMatches(); renderAdmin(); renderBoard();
+}
+
+async function loadMatches(){
+  const { data } = await sb.from('matches').select('*').order('created_at', {ascending:true});
+  matches = data || [];
+}
+async function loadPredictions(){
+  const { data } = await sb.from('predictions').select('*');
+  predictions = data || [];
+}
+async function loadProfiles(){
+  const { data } = await sb.from('profiles').select('id, full_name');
+  profileNames = {};
+  (data||[]).forEach(p=>{ profileNames[p.id] = p.full_name; });
+}
+
+async function addMatch(){
+  const home = document.getElementById('homeTeam').value.trim();
+  const away = document.getElementById('awayTeam').value.trim();
+  if(!home || !away) return;
+  await sb.from('matches').insert({ home, away });
+  document.getElementById('homeTeam').value='';
+  document.getElementById('awayTeam').value='';
+  await loadMatches();
+  renderAdmin(); renderMatches();
+}
+
+async function deleteMatch(id){
+  await sb.from('matches').delete().eq('id', id);
+  await Promise.all([loadMatches(), loadPredictions()]);
+  renderAdmin(); renderMatches(); renderBoard();
+}
+
+async function setResult(id, field, value){
+  const update = {}; update[field] = value || null;
+  await sb.from('matches').update(update).eq('id', id);
+  await loadMatches();
+  renderAdmin(); renderMatches(); renderBoard();
+}
+
+function getMyPred(matchId){
+  return predictions.find(p=>p.match_id===matchId && p.user_id===currentUser.id) || {};
+}
+
+async function setPred(matchId, field, value){
+  const existing = getMyPred(matchId);
+  const payload = {
+    user_id: currentUser.id,
+    match_id: matchId,
+    result: field==='result' ? value : (existing.result || null),
+    dc: field==='dc' ? value : (existing.dc || null),
+    ou: field==='ou' ? value : (existing.ou || null),
+    red_card: field==='redCard' ? value : (existing.red_card || null),
+  };
+  await sb.from('predictions').upsert(payload, { onConflict: 'user_id,match_id' });
+  await loadPredictions();
+  renderMatches();
+}
+
+function cls(val, actualVal, predVal){
+  let c='opt';
+  if(predVal===val) c+=' picked';
+  if(actualVal!==null && actualVal!==undefined){
+    if(predVal===val && val===actualVal) c+=' correct';
+    else if(predVal===val && val!==actualVal) c+=' wrong';
+  }
+  return c;
+}
+function dcClass(val, predVal, actualResult){
+  let c='opt';
+  if(predVal===val) c+=' picked';
+  if(actualResult){
+    const correct = (val==='1X' && (actualResult==='1'||actualResult==='X')) || (val==='X2' && (actualResult==='2'||actualResult==='X'));
+    if(predVal===val && correct) c+=' correct';
+    else if(predVal===val && !correct) c+=' wrong';
+  }
+  return c;
+}
+
+function resultLabel(m){
+  const parts=[];
+  if(m.actual_result) parts.push('نتیجه: '+({'1':'برد '+m.home,'X':'مساوی','2':'برد '+m.away}[m.actual_result]));
+  if(m.actual_ou) parts.push('گل‌ها: '+(m.actual_ou==='over'?'بیشتر از ۴.۵':'کمتر از ۴.۵'));
+  if(m.actual_red_card) parts.push('کارت قرمز: '+(m.actual_red_card==='yes'?'داشت':'نداشت'));
+  return parts.join(' | ');
+}
+
+function renderMatches(){
+  const list = document.getElementById('matchesList');
+  if(!currentUser) return;
+  if(matches.length===0){
+    list.innerHTML = '<div class="empty">هنوز بازی‌ای اضافه نشده. از تب «پنل مدیریت» یه بازی اضافه کن.</div>';
+    return;
+  }
+  list.innerHTML = matches.map((m,i)=>{
+    const p = getMyPred(m.id);
+    const hasResult = !!m.actual_result;
+    return `
+    <div class="ticket">
+      <div class="ticket-stub">
+        <span class="code">#${String(i+1).padStart(3,'0')}</span>
+        <span class="teams">${m.home} — ${m.away}</span>
+        <span class="code"></span>
+      </div>
+      <div class="perforation"></div>
+
+      <div class="market">
+        <div class="market-name">نتیجه بازی</div>
+        <div class="opts">
+          <div class="${cls('1', m.actual_result, p.result)}" onclick="setPred('${m.id}','result','1')">برد ${m.home}</div>
+          <div class="${cls('X', m.actual_result, p.result)}" onclick="setPred('${m.id}','result','X')">مساوی</div>
+          <div class="${cls('2', m.actual_result, p.result)}" onclick="setPred('${m.id}','result','2')">برد ${m.away}</div>
+        </div>
+      </div>
+
+      <div class="market">
+        <div class="market-name">شرط مضاعف</div>
+        <div class="opts">
+          <div class="${dcClass('1X', p.dc, m.actual_result)}" onclick="setPred('${m.id}','dc','1X')">برد یا مساوی ${m.home}</div>
+          <div class="${dcClass('X2', p.dc, m.actual_result)}" onclick="setPred('${m.id}','dc','X2')">برد یا مساوی ${m.away}</div>
+        </div>
+      </div>
+
+      <div class="market">
+        <div class="market-name">مجموع گل‌ها</div>
+        <div class="opts">
+          <div class="${cls('over', m.actual_ou, p.ou)}" onclick="setPred('${m.id}','ou','over')">بیشتر از ۴.۵</div>
+          <div class="${cls('under', m.actual_ou, p.ou)}" onclick="setPred('${m.id}','ou','under')">کمتر از ۴.۵</div>
+        </div>
+      </div>
+
+      <div class="market">
+        <div class="market-name">کارت قرمز</div>
+        <div class="opts">
+          <div class="${cls('yes', m.actual_red_card, p.red_card)}" onclick="setPred('${m.id}','redCard','yes')">دارد</div>
+          <div class="${cls('no', m.actual_red_card, p.red_card)}" onclick="setPred('${m.id}','redCard','no')">ندارد</div>
+        </div>
+      </div>
+
+      ${hasResult ? `<div class="result-tag">نتیجه ثبت‌شده: ${resultLabel(m)}</div>` : ''}
+    </div>`;
+  }).join('');
+}
+
+function renderAdmin(){
+  const list = document.getElementById('adminList');
+  if(matches.length===0){ list.innerHTML=''; return; }
+  list.innerHTML = matches.map(m=>`
+    <div class="admin-match">
+      <div class="row1">
+        <b>${m.home} — ${m.away}</b>
+        <span class="del" onclick="deleteMatch('${m.id}')">حذف</span>
+      </div>
+      <div class="admin-grid">
+        <div>
+          <label>نتیجه واقعی</label>
+          <select onchange="setResult('${m.id}','actual_result', this.value || null)">
+            <option value="">— انتخاب —</option>
+            <option value="1" ${m.actual_result==='1'?'selected':''}>برد ${m.home}</option>
+            <option value="X" ${m.actual_result==='X'?'selected':''}>مساوی</option>
+            <option value="2" ${m.actual_result==='2'?'selected':''}>برد ${m.away}</option>
+          </select>
+        </div>
+        <div>
+          <label>مجموع گل</label>
+          <select onchange="setResult('${m.id}','actual_ou', this.value || null)">
+            <option value="">— انتخاب —</option>
+            <option value="over" ${m.actual_ou==='over'?'selected':''}>بیشتر از ۴.۵</option>
+            <option value="under" ${m.actual_ou==='under'?'selected':''}>کمتر از ۴.۵</option>
+          </select>
+        </div>
+        <div>
+          <label>کارت قرمز</label>
+          <select onchange="setResult('${m.id}','actual_red_card', this.value || null)">
+            <option value="">— انتخاب —</option>
+            <option value="yes" ${m.actual_red_card==='yes'?'selected':''}>داشت</option>
+            <option value="no" ${m.actual_red_card==='no'?'selected':''}>نداشت</option>
+          </select>
+        </div>
+      </div>
+    </div>
+  `).join('');
+}
+
+function computeLeaderboard(){
+  const scores = {};
+  predictions.forEach(p=>{
+    const m = matches.find(mm=>mm.id===p.match_id);
+    if(!m) return;
+    let pts = 0;
+    if(m.actual_result && p.result===m.actual_result) pts += 3;
+    if(m.actual_result && p.dc){
+      const correct = (p.dc==='1X' && (m.actual_result==='1'||m.actual_result==='X')) ||
+                       (p.dc==='X2' && (m.actual_result==='2'||m.actual_result==='X'));
+      if(correct) pts += 1;
+    }
+    if(m.actual_ou && p.ou===m.actual_ou) pts += 2;
+    if(m.actual_red_card && p.red_card===m.actual_red_card) pts += 1;
+    const name = profileNames[p.user_id] || 'کاربر';
+    if(!scores[p.user_id]) scores[p.user_id] = { name, pts:0 };
+    scores[p.user_id].pts += pts;
+  });
+  return Object.values(scores).sort((a,b)=>b.pts-a.pts);
+}
+
+function renderBoard(){
+  const board = document.getElementById('boardList');
+  const scores = computeLeaderboard();
+  if(scores.length===0){
+    board.innerHTML = '<div class="empty">هنوز کسی پیش‌بینی ثبت نکرده.</div>';
+    return;
+  }
+  board.innerHTML = scores.map((s,i)=>`
+    <div class="board-row">
+      <div class="rank ${i===0?'gold':''}">${i+1}</div>
+      <div class="pname">${s.name}</div>
+      <div class="pscore">${s.pts}</div>
+    </div>
+  `).join('');
+}
+</script>
+</body>
+</html>
